@@ -87,7 +87,7 @@ class MainActivity: Activity() {
         val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;fitsSystemWindows=true;setBackgroundColor(Color.rgb(244,247,248)) }
         val header=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(px(20),px(12),px(20),px(10));setBackgroundColor(ink) }
         TextView(this).apply { text="LA MART";textSize=23f;setTypeface(null,Typeface.BOLD);setTextColor(Color.WHITE);header.addView(this) }
-        TextView(this).apply { text="Receptionist • ${if(screen=="Choose") "Setup" else if(screen=="Employee setup" || relay.config.role=="EMPLOYEE") "Employee phone" else "Main phone"} • v0.2.1";textSize=14f;setTextColor(Color.WHITE);header.addView(this) }
+        TextView(this).apply { text="Receptionist • ${if(screen=="Choose") "Setup" else if(screen=="Employee setup" || relay.config.role=="EMPLOYEE") "Employee phone" else "Main phone"} • v0.2.2";textSize=14f;setTextColor(Color.WHITE);header.addView(this) }
         root.addView(header)
         page=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(px(20),px(12),px(20),px(24)) }
         root.addView(ScrollView(this).apply { addView(page) },LinearLayout.LayoutParams(-1,0,1f))
@@ -263,7 +263,7 @@ class MainActivity: Activity() {
         button("Copy status for help") {
             val c=relay.config
             val whenReceived=if(c.lastIncomingAt==0L) "None" else DateFormat.getDateTimeInstance().format(Date(c.lastIncomingAt))
-            val report="LAM Receptionist 0.2.1\nPhone: ${if(c.role=="MAIN") "Main" else "Employee"}\nStarted: ${c.ready()}\nSMS access: ${PhoneChecks.smsAllowed(this)}\nDefault SMS SIM: ${PhoneChecks.simChosen()}\nLast incoming SMS: $whenReceived\nOther phone confirmed: ${c.lastPeerAt>0}\nWaiting texts: ${relay.db.outbox().count { it.state=="QUEUED" }}\nFailed texts: ${relay.db.outbox().count { it.state=="FAILED" }}\nProblem: ${c.lastProblem.ifBlank { "None recorded" }}"
+            val report="LAM Receptionist 0.2.2\nPhone: ${if(c.role=="MAIN") "Main" else "Employee"}\nStarted: ${c.ready()}\nSMS access: ${PhoneChecks.smsAllowed(this)}\nDefault SMS SIM: ${PhoneChecks.simChosen()}\nLast incoming SMS: $whenReceived\nOther phone confirmed: ${c.lastPeerAt>0}\nWaiting texts: ${relay.db.outbox().count { it.state=="QUEUED" }}\nFailed texts: ${relay.db.outbox().count { it.state=="FAILED" }}\nProblem: ${c.lastProblem.ifBlank { "None recorded" }}"
             getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("LAM status",report))
             Toast.makeText(this,"Status copied. Paste it when asking for help.",Toast.LENGTH_LONG).show()
         }
@@ -289,7 +289,7 @@ class MainActivity: Activity() {
         button("Back") { go("Messages") }
     }
     private fun offers() {
-        label("Offers",26f);label("Send offers only to customers who text JOIN. OUT or STOP removes them.",15f)
+        label("Offers",26f);label("Customers are added automatically. OUT or STOP turns off offers and keeps the customer record.",15f)
         val title=field("Offer message",limit=200)
         val link=field("Facebook, Instagram or TikTok link",limit=1000)
         button(if(relay.config.role=="MAIN") "Review offer" else "Send to main phone for review",true) {
@@ -299,9 +299,11 @@ class MainActivity: Activity() {
         }
         if(relay.config.role=="MAIN") relay.db.drafts().forEach { d ->
             label("${d.title}\n${d.link}")
-            button("Send to opted-in customers") {
-                active();val phones=relay.db.subscribers();check(phones.isNotEmpty()) { "No customers have opted in. They must text JOIN first." }
-                AlertDialog.Builder(this).setTitle("Send to ${phones.size} customers?").setMessage("${d.title}\n${d.link}\n\n${phones.joinToString("\n")}\n\nUnsubscribe instructions are included.").setPositiveButton("Send") { _,_->safe { relay.db.approve(d);SmsWork.kick(this);go("Offers") } }.setNegativeButton("Cancel",null).show()
+            button("Send to subscribed customers") {
+                active();val phones=relay.db.subscribers();check(phones.isNotEmpty()) { "There are no customers currently subscribed to offers." }
+                val automatic=phones.count { !relay.db.optedIn(it) }
+                val audienceNote=if(automatic>0) "$automatic added automatically (no recorded marketing consent). Send only where you have the required permission." else "All recipients subscribed by JOIN."
+                AlertDialog.Builder(this).setTitle("Send to ${phones.size} customers?").setMessage("${d.title}\n${d.link}\n\n${phones.joinToString("\n")}\n\n$audienceNote\nUnsubscribe instructions are included.").setPositiveButton("Send") { _,_->safe { relay.db.approve(d);SmsWork.kick(this);go("Offers") } }.setNegativeButton("Cancel",null).show()
             }
         }
     }
@@ -312,11 +314,11 @@ class MainActivity: Activity() {
         button("Change phone setup") { go("Choose") }
         button("Text delivery / errors") { go("Delivery") }
         if(relay.config.role=="MAIN") button("Customers and export") { go("Customers") }
-        label("SMS receptionist v0.2.1. Customer requests stay on these phones. Calls and RCS are handled by your normal phone apps.",14f)
+        label("SMS receptionist v0.2.2. Customer requests stay on these phones. Calls and RCS are handled by your normal phone apps.",14f)
     }
     private fun customers() {
         label("Customers",26f)
-        label("${relay.db.subscribers().size} opted in to offers")
+        label("${relay.db.subscribers().size} subscribed to offers")
         button("Export customer list") {
             pendingExport=relay.db.customerCsv()
             @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/csv").putExtra(Intent.EXTRA_TITLE,"LA_Mart_Customers.csv"),44)

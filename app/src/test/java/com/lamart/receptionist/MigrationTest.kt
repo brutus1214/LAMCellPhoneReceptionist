@@ -32,4 +32,37 @@ class MigrationTest {
             assertTrue(db.needsGreeting("+12025550122"))
         } finally { db.close() }
     }
+    private fun versionTwoCustomers(): Context {
+        val c=RuntimeEnvironment.getApplication() as Context;c.deleteDatabase("lam.db")
+        val path=c.getDatabasePath("lam.db");path.parentFile!!.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(path,null).use { db ->
+            db.execSQL("CREATE TABLE customers(phone TEXT PRIMARY KEY,consent INTEGER NOT NULL DEFAULT 0,consentAt INTEGER NOT NULL DEFAULT 0,lastGreeting INTEGER NOT NULL DEFAULT 0)")
+            db.execSQL("INSERT INTO customers VALUES('+12025550120',0,0,100)")
+            db.execSQL("INSERT INTO customers VALUES('+12025550121',0,200,100)")
+            db.execSQL("INSERT INTO customers VALUES('+12025550122',1,300,100)")
+            db.version=2
+        }
+        return c
+    }
+    @Test fun upgradeEnrollsOldInquiryContactsAndPreservesOldOuts() {
+        val db=Store(versionTwoCustomers())
+        try {
+            assertTrue(db.promotionEnabled("+12025550120"))
+            assertFalse(db.promotionEnabled("+12025550121"))
+            assertTrue(db.promotionEnabled("+12025550122"))
+            assertEquals(3,db.customers().size)
+            assertEquals(setOf("+12025550120","+12025550122"),db.subscribers().toSet())
+        } finally { db.close() }
+    }
+    @Test fun upgradeDoesNotChangeHistoricalConsentOrTimestamps() {
+        val db=Store(versionTwoCustomers())
+        try {
+            assertFalse(db.optedIn("+12025550120"));assertFalse(db.optedIn("+12025550121"));assertTrue(db.optedIn("+12025550122"))
+            db.readableDatabase.rawQuery("SELECT consentAt FROM customers ORDER BY phone",null).use { c ->
+                val values=mutableListOf<Long>();while(c.moveToNext()) values.add(c.getLong(0))
+                assertEquals(listOf(0L,200L,300L),values)
+            }
+        } finally { db.close() }
+    }
+
 }

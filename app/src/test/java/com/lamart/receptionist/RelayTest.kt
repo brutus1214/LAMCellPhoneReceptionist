@@ -28,6 +28,16 @@ class RelayTest {
         val field=Store::class.java.getDeclaredField("instance");field.isAccessible=true
         (field.get(null) as? Store)?.close();field.set(null,null)
     }
+    @Test fun customerInquiryAutomaticallySubscribesToOffers() {
+        relay.receive(customer,"Is rice in stock?")
+        assertTrue(relay.db.promotionEnabled(customer));assertFalse(relay.db.optedIn(customer))
+        assertEquals(listOf(customer),relay.db.subscribers())
+    }
+    @Test fun outFollowedByServiceQuestionDoesNotResubscribe() {
+        relay.receive(customer,"OUT");relay.receive(customer,"Are you open?")
+        assertFalse(relay.db.promotionEnabled(customer));assertTrue(relay.db.subscribers().isEmpty())
+        assertEquals(1,relay.db.customers().size);assertEquals(1,relay.db.tickets().size)
+    }
     @Test fun pausedPhoneExplainsWhyThereIsNoGreeting() {
         relay.config.enabled=false;relay.receive(customer,"Rice please")
         assertTrue(relay.config.lastIncomingAt>0);assertTrue(relay.config.lastProblem.contains("Start"))

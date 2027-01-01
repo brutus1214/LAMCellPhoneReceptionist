@@ -81,7 +81,7 @@ class Relay(private val context: Context, private val wakeQueue: (Context)->Unit
             when {
                 Rules.isStop(body) -> { db.consent(phone,false,body); db.enqueue(phone,"LA Mart: You are unsubscribed from promotional texts. We can still respond when you contact us for service.","CONSENT") }
                 Rules.isOptIn(body) -> { db.consent(phone,true,body); db.enqueue(phone,"LA Mart: You opted in to promotional texts and social links. Frequency varies. Msg & data rates may apply. Reply OUT or STOP to unsubscribe or HELP for assistance.","CONSENT") }
-                Rules.command(body)=="HELP" -> db.enqueue(phone,"LA Mart: Text your question here for employee assistance. JOIN opts in to optional promotions. OUT or STOP unsubscribes from promotions.","SERVICE")
+                Rules.command(body)=="HELP" -> db.enqueue(phone,"LA Mart: Text your question here for employee assistance. Customers are automatically added to the promotion list. JOIN restarts promotions after an opt-out. OUT or STOP unsubscribes from promotions.","SERVICE")
                 body.isNotBlank() -> {
                     val ticket=db.ticket(phone,body)
                     db.message(ticket,phone,body,"Customer")
@@ -181,7 +181,7 @@ class SmsWork(context: Context, params: WorkerParameters): Worker(context,params
         }
         repeat(5) {
             val row=db.next() ?: return Result.success()
-            if(row.kind=="PROMO" && !db.optedIn(row.phone)) { db.status(row.id,"CANCELLED"); return@repeat }
+            if(row.kind=="PROMO" && !db.promotionEnabled(row.phone)) { db.status(row.id,"CANCELLED"); return@repeat }
             try {
                 val sms=PhoneChecks.manager(applicationContext)
                 val parts=sms.divideMessage(row.body)
@@ -192,7 +192,7 @@ class SmsWork(context: Context, params: WorkerParameters): Worker(context,params
                 }
                 synchronized(IncomingSms.lock) {
                     if(!c.ready()) return Result.success()
-                    if(row.kind=="PROMO" && !db.optedIn(row.phone)) { db.status(row.id,"CANCELLED") }
+                    if(row.kind=="PROMO" && !db.promotionEnabled(row.phone)) { db.status(row.id,"CANCELLED") }
                     else if(db.claim(row.id)) {
                         db.submitting(row.id,parts.size)
                         if(parts.size==1) sms.sendTextMessage(row.phone,null,parts[0],sent[0],null)

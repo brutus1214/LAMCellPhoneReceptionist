@@ -23,3 +23,7 @@ The v1-to-v2 database migration preserves customer consent, saved requests and d
 ## Version 0.2.1 — 2027-01-01
 
 Shortened the greeting to LA Mart 6 and added OUT as a promotional unsubscribe keyword. All 47 tests passed and Android lint reported zero errors. Existing marketing consent and the 24-hour greeting limit are preserved. Employee version 0.2.0 remains compatible.
+
+## Version 0.2.2 — 2027-01-01
+
+All 55 tests passed and Android lint reported zero errors. Customers are automatically subscribed to promotions through a separate promoEnabled field; inquiry-only contacts are included without changing their recorded consent. Database v3 preserves previous OUT/STOP opt-outs and historical consent/timestamps. Tests cover migration, later service inquiries remaining opted out, JOIN re-subscription, queued-ad cancellation and audience selection. Employee 0.2.0/0.2.1 remains compatible.

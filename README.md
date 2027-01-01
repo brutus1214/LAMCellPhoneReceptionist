@@ -72,17 +72,19 @@ The once-per-customer-per-24-hours greeting limit is unchanged. Updating only th
 
 Both phones' existing SMS inboxes may show encoded `LAM1|...` relay messages. The app receives SMS through Android's broadcast API; it does not replace the system SMS/MMS application. Only replies sent inside the employee app use the relay.
 
-## Promotions and customer records
+## Promotions and customer records (v0.2.2)
 
-Customers are stored by normalized E.164 phone number, with promotional consent, consent timestamp, consent history and original keyword text. A customer inquiry never opts someone into marketing.
+Every customer who texts the main phone is saved and automatically subscribed to the promotional audience. Existing inquiry-only customers are also subscribed during the update. Existing OUT/STOP opt-outs remain off.
 
-- **JOIN** explicitly subscribes to LA Mart promotional texts/social links.
-- **OUT**, STOP, STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT, REVOKE and OPT OUT unsubscribe and cancel queued promotions for that customer.
-- **HELP** gives service/keyword instructions. START and ordinary “yes” do not opt someone in.
-- Employee submits an HTTPS Facebook, Instagram or TikTok link plus a message to the main phone. Main phone previews the message and recipient numbers, then approves a single send.
-- Main checks consent when queuing and again immediately before carrier submission. Already submitted SMS cannot be recalled.
+- **OUT**, STOP, STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT, REVOKE and OPT OUT stop ads and cancel that customer's queued promotions. The contact and service history stay saved.
+- Later service questions do not reverse an opt-out. **JOIN** explicitly restarts promotions after an opt-out.
+- **HELP** explains customer service and the unsubscribe/rejoin keywords.
+- The employee submits a Facebook, Instagram or TikTok link and message. Main reviews the audience and approves a single campaign, as before.
+- Subscription status is checked when queuing and immediately before each SMS submission. Already submitted texts cannot be recalled.
 
-This build uses the customer's explicit keyword replies as consent evidence. Before using it for a live campaign, confirm your carrier permits business/promotional SMS from the SIM and review your business's consent wording and sending practices. Personal-plan carrier spam limits still apply.
+Automatic subscription is stored separately from explicit marketing consent. The app does not mark an inquiry as JOIN or fabricate consent evidence. Customers and CSV exports distinguish automatic subscriptions, recorded JOIN replies, and opt-outs. The send preview identifies automatically added contacts with no recorded marketing consent; the operator remains responsible for any required permission and carrier conditions before sending ads.
+
+Only the main phone needs this update. Employee versions 0.2.0 and 0.2.1 remain compatible. The short LA Mart 6 greeting and once-per-24-hours greeting limit are unchanged.
 
 ## Outbox and reliability
 
@@ -104,4 +106,4 @@ Debug APK: `app/build/outputs/apk/debug/app-debug.apk`. Use a stable **release s
 
 ## Scope and test limits
 
-Version 0.2.1 supports one main phone and one changeable employee phone. It does not record/transcribe calls, handle MMS/RCS, add AI replies, or sync to the cloud. Customers can be exported as CSV from the Customers tab; conversation/consent-event exports are not yet included. Send tests as **SMS**, not RCS/chat. A physical two-phone/carrier test is required before relying on it operationally; see [acceptance steps](docs/ACCEPTANCE.md). Do not use it for emergencies or sensitive customer information.
+Version 0.2.2 supports one main phone and one changeable employee phone. It does not record/transcribe calls, handle MMS/RCS, add AI replies, or sync to the cloud. Customers can be exported as CSV from the Customers tab; conversation/consent-event exports are not yet included. Send tests as **SMS**, not RCS/chat. A physical two-phone/carrier test is required before relying on it operationally; see [acceptance steps](docs/ACCEPTANCE.md). Do not use it for emergencies or sensitive customer information.
