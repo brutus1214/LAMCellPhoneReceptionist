@@ -15,7 +15,7 @@ object Rules {
         return when { d.length == 10 -> "+1$d"; d.length == 11 && d.startsWith("1") -> "+$d"; else -> null }
     }
     fun command(body: String) = body.trim().uppercase()
-    fun isStop(body: String) = command(body) in setOf("STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT", "REVOKE", "OPT OUT")
+    fun isStop(body: String) = command(body) in setOf("OUT", "STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT", "REVOKE", "OPT OUT")
     fun isOptIn(body: String) = command(body) == "JOIN"
     fun socialLink(value: String): Boolean = runCatching {
         val u = URI(value.trim())

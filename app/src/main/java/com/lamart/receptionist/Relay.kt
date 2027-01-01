@@ -80,13 +80,13 @@ class Relay(private val context: Context, private val wakeQueue: (Context)->Unit
             db.customer(phone)
             when {
                 Rules.isStop(body) -> { db.consent(phone,false,body); db.enqueue(phone,"LA Mart: You are unsubscribed from promotional texts. We can still respond when you contact us for service.","CONSENT") }
-                Rules.isOptIn(body) -> { db.consent(phone,true,body); db.enqueue(phone,"LA Mart: You opted in to promotional texts and social links. Frequency varies. Msg & data rates may apply. Reply STOP to unsubscribe or HELP for assistance.","CONSENT") }
-                Rules.command(body)=="HELP" -> db.enqueue(phone,"LA Mart: Text your question here for employee assistance. JOIN opts in to optional promotions. STOP unsubscribes from promotions.","SERVICE")
+                Rules.isOptIn(body) -> { db.consent(phone,true,body); db.enqueue(phone,"LA Mart: You opted in to promotional texts and social links. Frequency varies. Msg & data rates may apply. Reply OUT or STOP to unsubscribe or HELP for assistance.","CONSENT") }
+                Rules.command(body)=="HELP" -> db.enqueue(phone,"LA Mart: Text your question here for employee assistance. JOIN opts in to optional promotions. OUT or STOP unsubscribes from promotions.","SERVICE")
                 body.isNotBlank() -> {
                     val ticket=db.ticket(phone,body)
                     db.message(ticket,phone,body,"Customer")
                     if(db.needsGreeting(phone)) {
-                        db.enqueue(phone,"Thank you for texting LA Mart! Your message has been saved as #$ticket. An employee will reply here. Optional promotions/social links: reply JOIN. Frequency varies; msg & data rates may apply. STOP opts out; HELP for help.","GREETING")
+                        db.enqueue(phone,"Thank you for texting LA Mart 6! An employee will reply here.","GREETING")
                     }
                     routeWaiting(); note("Customer request $ticket",body.take(100))
                 }

@@ -75,6 +75,18 @@ class RelayTest {
         relay.receive(employee,Protocol.encode(key,Protocol.packet("ACK","AABB0011")))
         assertTrue(relay.db.tickets().single().delivered)
     }
+    @Test fun outCancelsOffersButKeepsTheCustomerRecord() {
+        relay.db.consent(customer,true,"JOIN")
+        relay.db.enqueue(customer,"Offer","PROMO")
+        relay.receive(customer," out ")
+        assertFalse(relay.db.optedIn(customer))
+        assertEquals("CANCELLED",relay.db.outbox().single { it.kind=="PROMO" }.state)
+        assertEquals(1,relay.db.customers().size)
+        assertTrue(relay.db.tickets().isEmpty())
+        relay.receive(customer,"Is the store open?")
+        assertEquals(1,relay.db.tickets().size)
+        assertFalse(relay.db.optedIn(customer))
+    }
     @Test fun pendingGreetingDoesNotCreateAnotherGreeting() {
         relay.receive(customer,"Rice please");relay.receive(customer,"Also beans")
         assertEquals(2,relay.db.tickets().size);assertEquals(1,relay.db.outbox().count { it.kind=="GREETING" })

@@ -55,6 +55,12 @@ The main screen has three sections: **Messages**, **Offers**, **More**. Requests
 
 Both phones need active SMS service, power, signal, and background use allowed. Use the correct default text-message SIM on dual-SIM phones. Android force-stop prevents reception until the app is reopened. Availability expires after 12 hours; tap **Start** again at the next shift. The employee's Stop button sends a not-working notice while leaving the transport able to answer connection checks.
 
+## Customer greeting (v0.2.1)
+
+The main phone now greets customers with: **Thank you for texting LA Mart 6! An employee will reply here.**
+
+The once-per-customer-per-24-hours greeting limit is unchanged. Updating only the main phone is sufficient for this text change; employee version 0.2.0 remains compatible.
+
 ## Customer workflow
 
 - Customer texts the main number; the main phone stores the full message and customer number locally. A greeting is queued at most once per customer per 24 hours.
@@ -71,7 +77,7 @@ Both phones' existing SMS inboxes may show encoded `LAM1|...` relay messages. Th
 Customers are stored by normalized E.164 phone number, with promotional consent, consent timestamp, consent history and original keyword text. A customer inquiry never opts someone into marketing.
 
 - **JOIN** explicitly subscribes to LA Mart promotional texts/social links.
-- **STOP**, STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT, REVOKE and OPT OUT unsubscribe and cancel queued promotions for that customer.
+- **OUT**, STOP, STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT, REVOKE and OPT OUT unsubscribe and cancel queued promotions for that customer.
 - **HELP** gives service/keyword instructions. START and ordinary “yes” do not opt someone in.
 - Employee submits an HTTPS Facebook, Instagram or TikTok link plus a message to the main phone. Main phone previews the message and recipient numbers, then approves a single send.
 - Main checks consent when queuing and again immediately before carrier submission. Already submitted SMS cannot be recalled.
@@ -98,4 +104,4 @@ Debug APK: `app/build/outputs/apk/debug/app-debug.apk`. Use a stable **release s
 
 ## Scope and test limits
 
-Version 0.2.0 supports one main phone and one changeable employee phone. It does not record/transcribe calls, handle MMS/RCS, add AI replies, or sync to the cloud. Customers can be exported as CSV from the Customers tab; conversation/consent-event exports are not yet included. Send tests as **SMS**, not RCS/chat. A physical two-phone/carrier test is required before relying on it operationally; see [acceptance steps](docs/ACCEPTANCE.md). Do not use it for emergencies or sensitive customer information.
+Version 0.2.1 supports one main phone and one changeable employee phone. It does not record/transcribe calls, handle MMS/RCS, add AI replies, or sync to the cloud. Customers can be exported as CSV from the Customers tab; conversation/consent-event exports are not yet included. Send tests as **SMS**, not RCS/chat. A physical two-phone/carrier test is required before relying on it operationally; see [acceptance steps](docs/ACCEPTANCE.md). Do not use it for emergencies or sensitive customer information.

@@ -19,3 +19,7 @@ Physical USB, SIM/carrier SMS delivery, handset power management and permission 
 `testDebugUnitTest lintDebug assembleRelease` passed. All 46 tests passed, including simplified setup screens, SMS diagnostics, signed connection checks, employee request acknowledgments, duplicate handling, greeting failure recovery, consent and upgrade migration. Android lint reported zero errors. The release APK retains the original signing certificate and increments versionCode from 1 to 2.
 
 The v1-to-v2 database migration preserves customer consent, saved requests and delivery records. Actual phone/carrier behavior still needs to be checked on the user's devices. The USB installer is unchanged and downloads the latest published release.
+
+## Version 0.2.1 — 2027-01-01
+
+Shortened the greeting to LA Mart 6 and added OUT as a promotional unsubscribe keyword. All 47 tests passed and Android lint reported zero errors. Existing marketing consent and the 24-hour greeting limit are preserved. Employee version 0.2.0 remains compatible.

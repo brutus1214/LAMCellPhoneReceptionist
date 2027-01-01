@@ -96,7 +96,7 @@ class Store(context: Context): SQLiteOpenHelper(context, "lam.db", null, 2) {
             val changed = db.compileStatement("UPDATE drafts SET approved=1 WHERE id=? AND approved=0").run { bindLong(1,draft.id); executeUpdateDelete() }
             if(changed == 0) return 0
             val phones = subscribers()
-            phones.forEach { enqueue(it,"LA Mart: ${draft.title}\n${draft.link}\nReply STOP to unsubscribe.","PROMO") }
+            phones.forEach { enqueue(it,"LA Mart: ${draft.title}\n${draft.link}\nReply OUT or STOP to unsubscribe.","PROMO") }
             db.setTransactionSuccessful(); return phones.size
         } finally { db.endTransaction() }
     }
