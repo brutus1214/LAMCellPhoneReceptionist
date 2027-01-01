@@ -13,3 +13,9 @@ Version 0.1.0, package `com.lamart.receptionist`, Android 8.0+ (minimum API 26),
 Certificate SHA-256: `32bb518bbcd5977773aec545a97970acb804fb0f3b32906c0b95eb352f81aba7`.
 
 Physical USB, SIM/carrier SMS delivery, handset power management and permission behavior have not been tested in this workspace. Follow ACCEPTANCE.md before operational use. The public repository is https://github.com/brutus1214/LAMCellPhoneReceptionist. See its Releases page for the signed installation package.
+
+## Version 0.2.0 — 2027-01-01
+
+`testDebugUnitTest lintDebug assembleRelease` passed. All 46 tests passed, including simplified setup screens, SMS diagnostics, signed connection checks, employee request acknowledgments, duplicate handling, greeting failure recovery, consent and upgrade migration. Android lint reported zero errors. The release APK retains the original signing certificate and increments versionCode from 1 to 2.
+
+The v1-to-v2 database migration preserves customer consent, saved requests and delivery records. Actual phone/carrier behavior still needs to be checked on the user's devices. The USB installer is unchanged and downloads the latest published release.

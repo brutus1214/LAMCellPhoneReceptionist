@@ -16,23 +16,42 @@ import androidx.work.*
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-class Relay(private val context: Context) {
+class Relay(private val context: Context, private val wakeQueue: (Context)->Unit = { SmsWork.kick(it) }) {
     val config = Config(context)
     val db = Store.shared(context)
     fun sendPacket(type: String, vararg fields: String) {
         check(Protocol.validKey(config.key)) { "Pair the phones first." }
         db.enqueue(if(config.role=="MAIN") config.employee else config.main, Protocol.encode(config.key,Protocol.packet(type,*fields)), type)
-        SmsWork.kick(context)
+        wakeQueue(context)
     }
     fun receive(sender: String, body: String, transportId: String? = null) {
-        if(!config.ready()) return
+        config.lastIncomingAt=System.currentTimeMillis()
+        if(!config.ready()) {
+            config.lastProblem=if(!config.configured()) "Finish connecting this phone, then tap Start." else "Receptionist is stopped. Tap Start to answer new SMS."
+            return
+        }
+        if(body.trim().startsWith(Pairing.PREFIX)) return
         val phone = Rules.phone(sender) ?: return
         if(transportId != null && db.seen("sms:$transportId")) return
         val paired = if(config.role=="MAIN") config.employee else config.main
         if(phone == paired) {
-            val p = Protocol.decode(config.key,body) ?: return
+            val p = Protocol.decode(config.key,body) ?: run {
+                config.lastProblem=if(body.startsWith("LAM1|")) "The connection code or phone clock does not match. Update and reconnect both phones and use automatic date/time."
+                    else "Text received from the paired phone. Use Test connection here; send a customer test from a third phone."
+                return
+            }
+            config.lastPeerAt=System.currentTimeMillis()
+            config.lastProblem=""
             if(db.seen(p.id)) return
             when {
+                p.type=="PING" -> {
+                    sendPacket("PONG",p.fields[0])
+                    if(config.role=="EMPLOYEE") sendPacket("STATE",if(config.employeeReady()) "AVAILABLE" else "UNAVAILABLE")
+                }
+                p.type=="PONG" -> {
+                    if(p.fields[0]==config.checkId) config.checkAt=0
+                }
+                config.role=="MAIN" && p.type=="ACK" -> db.delivered(p.fields[0])
                 config.role=="MAIN" && p.type=="STATE" && p.fields[0] in listOf("AVAILABLE","UNAVAILABLE") -> {
                     config.available=p.fields[0]=="AVAILABLE"; config.availableAt=System.currentTimeMillis(); routeWaiting()
                 }
@@ -49,11 +68,15 @@ class Relay(private val context: Context) {
                 }
                 config.role=="EMPLOYEE" && p.type=="REQUEST" -> {
                     if(!p.fields[0].matches(Regex("[A-F0-9]{8}")) || Rules.phone(p.fields[1])==null || p.fields[2].length>10000) return
-                    db.ticket(p.fields[1],p.fields[2],p.fields[0]); db.message(p.fields[0],p.fields[1],p.fields[2],"Customer")
-                    note("Customer request ${p.fields[0]}",p.fields[2].take(100))
+                    if(db.getTicket(p.fields[0])==null) {
+                        db.ticket(p.fields[1],p.fields[2],p.fields[0]); db.message(p.fields[0],p.fields[1],p.fields[2],"Customer")
+                        note("Customer request ${p.fields[0]}",p.fields[2].take(100))
+                    }
+                    sendPacket("ACK",p.fields[0])
                 }
             }
         } else if(config.role=="MAIN" && phone != config.main && !body.startsWith("LAM1|")) {
+            config.lastProblem=""
             db.customer(phone)
             when {
                 Rules.isStop(body) -> { db.consent(phone,false,body); db.enqueue(phone,"LA Mart: You are unsubscribed from promotional texts. We can still respond when you contact us for service.","CONSENT") }
@@ -63,14 +86,26 @@ class Relay(private val context: Context) {
                     val ticket=db.ticket(phone,body)
                     db.message(ticket,phone,body,"Customer")
                     if(db.needsGreeting(phone)) {
-                        db.enqueue(phone,"Thank you for texting LA Mart! Your message has been saved as #$ticket. An employee will reply here. Optional promotions/social links: reply JOIN. Frequency varies; msg & data rates may apply. STOP opts out; HELP for help.","SERVICE")
-                        db.greeted(phone)
+                        db.enqueue(phone,"Thank you for texting LA Mart! Your message has been saved as #$ticket. An employee will reply here. Optional promotions/social links: reply JOIN. Frequency varies; msg & data rates may apply. STOP opts out; HELP for help.","GREETING")
                     }
                     routeWaiting(); note("Customer request $ticket",body.take(100))
                 }
             }
         }
-        SmsWork.kick(context)
+        wakeQueue(context)
+    }
+    fun checkConnection() {
+        check(config.ready()) { "Tap Start before checking the connection." }
+        config.checkId=java.util.UUID.randomUUID().toString()
+        config.checkAt=System.currentTimeMillis()
+        config.lastProblem=""
+        sendPacket("PING",config.checkId)
+        UiEvents.changed(context)
+    }
+    fun resendRequest(ticket: Ticket) {
+        check(config.role=="MAIN" && config.ready())
+        sendPacket("REQUEST",ticket.id,ticket.phone,ticket.body.take(10000))
+        db.routed(ticket.id)
     }
     fun routeWaiting() {
         if(config.role!="MAIN" || !config.employeeReady()) return
@@ -81,7 +116,7 @@ class Relay(private val context: Context) {
     fun reply(ticket: Ticket, text: String) {
         require(text.isNotBlank() && text.length<=1000)
         if(config.role=="EMPLOYEE") sendPacket("REPLY",ticket.id,text)
-        else { db.enqueue(ticket.phone,"LA Mart: $text","SERVICE"); SmsWork.kick(context) }
+        else { db.enqueue(ticket.phone,"LA Mart: $text","SERVICE"); wakeQueue(context) }
         db.message(ticket.id,ticket.phone,text,if(config.role=="MAIN") "Main phone reply" else "Reply sent to main queue")
     }
     fun availability(yes: Boolean) {
@@ -115,8 +150,11 @@ class IncomingSms: BroadcastReceiver() {
                 db.beginTransaction()
                 try { relay.receive(sender,body,transportId); db.setTransactionSuccessful() } finally { db.endTransaction() }
             } }
-            catch(e: Exception) { Relay(context).note("Message processing needs attention","Open LAM Receptionist and check permissions and setup.") }
-            finally { pending.finish() }
+            catch(e: Exception) {
+                Config(context).lastProblem="Incoming SMS could not be processed. Open Check my phone."
+                Relay(context).note("Check my phone","An incoming message needs attention.")
+            }
+            finally { UiEvents.changed(context); pending.finish() }
         }
     }
     companion object { val lock=Any(); private val executor=Executors.newSingleThreadExecutor() }
@@ -125,34 +163,46 @@ class IncomingSms: BroadcastReceiver() {
 class SentSms: BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if(intent.action!="com.lamart.receptionist.SENT") return
-        Store.shared(context).sentPart(intent.getLongExtra("id",-1),intent.getIntExtra("part",-1),resultCode==Activity.RESULT_OK)
+        val db=Store.shared(context)
+        val id=intent.getLongExtra("id",-1)
+        val reason=SmsFailures.describe(resultCode,intent.getBooleanExtra("noDefault",false))
+        db.sentPart(id,intent.getIntExtra("part",-1),resultCode==Activity.RESULT_OK,reason)
+        if(reason.isNotEmpty()) Config(context).lastProblem=reason
+        db.outgoing(id)?.let { if(it.state=="SENT" && it.kind=="GREETING") db.greeted(it.phone) }
+        UiEvents.changed(context)
     }
 }
 class SmsWork(context: Context, params: WorkerParameters): Worker(context,params) {
     override fun doWork(): Result {
         val c=Config(applicationContext); val db=Store.shared(applicationContext)
         if(!c.ready()) return Result.success()
-        if(applicationContext.checkSelfPermission(Manifest.permission.SEND_SMS)!=PackageManager.PERMISSION_GRANTED) return Result.failure()
+        if(applicationContext.checkSelfPermission(Manifest.permission.SEND_SMS)!=PackageManager.PERMISSION_GRANTED) {
+            c.lastProblem="SMS permission is missing. Tap Allow SMS access."; UiEvents.changed(applicationContext); return Result.failure()
+        }
         repeat(5) {
             val row=db.next() ?: return Result.success()
             if(row.kind=="PROMO" && !db.optedIn(row.phone)) { db.status(row.id,"CANCELLED"); return@repeat }
             try {
-                val sms=if(Build.VERSION.SDK_INT>=31) applicationContext.getSystemService(SmsManager::class.java) else @Suppress("DEPRECATION") SmsManager.getDefault()
+                val sms=PhoneChecks.manager(applicationContext)
                 val parts=sms.divideMessage(row.body)
                 val sent=ArrayList<PendingIntent>()
                 parts.forEachIndexed { index,_ ->
                     val intent=Intent(applicationContext,SentSms::class.java).setAction("com.lamart.receptionist.SENT").setData(android.net.Uri.parse("lam-sent://${row.id}/$index")).putExtra("id",row.id).putExtra("part",index)
-                    sent.add(PendingIntent.getBroadcast(applicationContext,0,intent,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                    sent.add(PendingIntent.getBroadcast(applicationContext,0,intent,(if(Build.VERSION.SDK_INT>=31) PendingIntent.FLAG_MUTABLE else 0) or PendingIntent.FLAG_UPDATE_CURRENT))
                 }
                 synchronized(IncomingSms.lock) {
                     if(!c.ready()) return Result.success()
                     if(row.kind=="PROMO" && !db.optedIn(row.phone)) { db.status(row.id,"CANCELLED") }
                     else if(db.claim(row.id)) {
                         db.submitting(row.id,parts.size)
-                        sms.sendMultipartTextMessage(row.phone,null,parts,sent,null)
+                        if(parts.size==1) sms.sendTextMessage(row.phone,null,parts[0],sent[0],null)
+                        else sms.sendMultipartTextMessage(row.phone,null,parts,sent,null)
                     }
                 }
-            } catch(e: Exception) { db.status(row.id,"FAILED") }
+            } catch(e: Exception) {
+                val reason=SmsFailures.exception(e); db.status(row.id,"FAILED",reason); c.lastProblem=reason
+            }
+            UiEvents.changed(applicationContext)
             Thread.sleep(1500) // Deliberate pacing; the carrier still controls SMS rate limits.
         }
         if(db.next()!=null) kick(applicationContext)
@@ -160,7 +210,9 @@ class SmsWork(context: Context, params: WorkerParameters): Worker(context,params
     }
     companion object {
         fun kick(context: Context) {
-            WorkManager.getInstance(context).enqueueUniqueWork("lam-outbox",ExistingWorkPolicy.APPEND_OR_REPLACE,OneTimeWorkRequestBuilder<SmsWork>().build())
+            val builder=OneTimeWorkRequestBuilder<SmsWork>()
+            if(Build.VERSION.SDK_INT>=31) builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            WorkManager.getInstance(context).enqueueUniqueWork("lam-outbox",ExistingWorkPolicy.APPEND_OR_REPLACE,builder.build())
         }
         fun watchdog(context: Context) {
             WorkManager.getInstance(context).enqueueUniquePeriodicWork("lam-outbox-watchdog",ExistingPeriodicWorkPolicy.KEEP,PeriodicWorkRequestBuilder<SmsWork>(15,TimeUnit.MINUTES).build())

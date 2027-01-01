@@ -23,14 +23,37 @@ powershell -ExecutionPolicy Bypass -File .\setup.ps1 -ApkPath .\LAMReceptionist.
 
 The installer does not bypass permission prompts, change your messaging app, erase app data, or automatically grant SMS access. Approve SMS access on the phone. For USB driver problems, use your phone manufacturer's official Windows driver. macOS/Linux users can use `adb install -r LAMReceptionist.apk`.
 
-## Set up both phones
+## Simple setup (v0.2.0)
 
-1. Select **Main Phone** on the business phone and **Employee Phone** on the employee phone.
-2. On both phones, enter the same main number and employee number. Phone numbers are entered privately; they are not in this repository.
-3. Generate a pairing code on the main phone; enter the same code on the employee phone. Keep it private. Save setup on both phones.
-4. Grant SMS/notification permissions and enable the receptionist on both phones. Choose the correct default SMS SIM in Android on dual-SIM phones.
-5. On the employee phone, tap **Available / renew shift**. Availability lasts 12 hours after the main phone receives it; renew at each shift. Tap **Unavailable** at shift end.
-6. Keep both phones powered on with reception and background use allowed. Open the app once after installation/reboot; Android force-stop disables reception until reopened.
+**Update both phones by rerunning the same USB command. Do not uninstall.** The signed update preserves settings, customer requests and consent records.
+
+On the main phone:
+
+1. Choose **This is the MAIN phone**. Enter the store number and employee number.
+2. Tap **Start receptionist** and allow SMS access when Android asks.
+3. Tap **Connect employee phone → Copy connection code**. Share this code privately with the employee.
+
+On the employee phone:
+
+1. Choose **This is the EMPLOYEE phone**.
+2. Paste the connection code from the main phone and tap **Connect and start**. Allow SMS access.
+3. Starting also marks the employee available. There is no separate Save, Enable or Available step.
+
+Previously configured phones keep their connection. Open **Messages → Start** on both phones. If either needs to be connected again, use **More → Change phone setup** and paste a new code.
+
+The main screen has three sections: **Messages**, **Offers**, **More**. Requests and status refresh automatically. Tap a request, type a reply and tap **Send reply**. Use **More → Check my phone** for diagnostics; technical delivery records are under **Text delivery / errors**.
+
+## If regular Messages receives a text but the receptionist does not answer
+
+1. Test from a separate customer phone. The paired employee number is reserved for app replies; ordinary texts from that number do not create customer greetings. Use **Test connection** to check the two paired phones.
+2. Open **Check my phone**. Check SMS access and tap **Start**.
+3. Send a **Text message / SMS** from the customer phone. RCS/chat messages are not SMS and do not reach this app. The **Incoming SMS** timestamp shows whether Android delivered an SMS to the receptionist, even if the receptionist was stopped.
+4. Check Android's default SMS SIM and mobile service. The app now uses the selected SMS subscription and shows carrier send-error details.
+5. Tap **Test connection to other phone** with both phones started. A signed reply confirms matching setup and SMS exchange. A test times out after 45 seconds; it is not proof the phone is offline.
+6. Check **Text delivery / errors** for a failed or unknown greeting. Failed/unknown sends are not automatically resent. Once sending is fixed, a new customer SMS can queue a new greeting if the previous greeting failed.
+7. On the main phone, reopen a saved request and use **Send this request to employee again** if it was stuck in the older app. This does not send another customer greeting. Both phones should be updated first.
+
+Both phones need active SMS service, power, signal, and background use allowed. Use the correct default text-message SIM on dual-SIM phones. Android force-stop prevents reception until the app is reopened. Availability expires after 12 hours; tap **Start** again at the next shift. The employee's Stop button sends a not-working notice while leaving the transport able to answer connection checks.
 
 ## Customer workflow
 
@@ -59,9 +82,9 @@ This build uses the customer's explicit keyword replies as consent evidence. Bef
 
 SQLite stores requests, messages, consent, drafts and an outgoing queue. WorkManager processes the queue after incoming SMS and app actions, with a periodic recovery check. It deliberately paces SMS submission. Android/carrier delays can be longer, especially in battery-saving modes.
 
-`QUEUED` = waiting; `SUBMITTING` = submitted to Android, awaiting part callbacks or result unknown; `SENT` = all parts accepted by phone/carrier; `FAILED` = one or more parts failed or submission raised an error; `CANCELLED` = not submitted. SENT is **not** proof of customer delivery or reading. A FAILED multipart message may be partially delivered. Failed/unknown messages are not automatically resent; check with the recipient before manually creating a new reply. Cancelling a queued employee relay does not reset that ticket's routed flag; handle that request directly on the main phone.
+`QUEUED` = waiting; `SUBMITTING` = submitted to Android, awaiting part callbacks or result unknown; `SENT` = all parts accepted by phone/carrier; `FAILED` = one or more parts failed or submission raised an error; an explanation now appears next to the record; `CANCELLED` = not submitted. SENT is **not** proof of customer delivery or reading. A FAILED multipart message may be partially delivered. Failed/unknown messages are not automatically resent; check with the recipient before manually creating a new reply. Cancelling a queued employee relay does not reset that ticket's routed flag; handle that request directly on the main phone.
 
-The paired phone number and an HMAC-SHA256 signature authenticate relay commands. UUID deduplication and a 24-hour validity window reject repeated/stale relay commands. Clocks should be automatic on both phones. **SMS is not end-to-end encrypted**; Base64 is encoding, not encryption. The pairing code stays in app-private storage, backups are disabled, and app screenshots are blocked. Changing role/phone numbers/pairing code pauses reception and cancels queued sends. Historical records stay on the device: use fresh installations for role changes between production phones.
+The paired phone number and an HMAC-SHA256 signature authenticate relay commands. PING/PONG connection checks and employee receipt acknowledgments make routing visible. UUID deduplication and a 24-hour validity window reject repeated/stale relay commands. Clocks should be automatic on both phones. **SMS is not end-to-end encrypted**; Base64 is encoding, not encryption. The pairing code stays in app-private storage, backups are disabled, and app screenshots are blocked. Changing role/phone numbers/pairing code pauses reception and cancels queued sends. Historical records stay on the device: use fresh installations for role changes between production phones.
 
 ## Build
 
@@ -75,4 +98,4 @@ Debug APK: `app/build/outputs/apk/debug/app-debug.apk`. Use a stable **release s
 
 ## Scope and test limits
 
-Version 0.1.0 supports one main phone and one changeable employee phone. It does not record/transcribe calls, handle MMS/RCS, add AI replies, or sync to the cloud. Customers can be exported as CSV from the Customers tab; conversation/consent-event exports are not yet included. Send tests as **SMS**, not RCS/chat. A physical two-phone/carrier test is required before relying on it operationally; see [acceptance steps](docs/ACCEPTANCE.md). Do not use it for emergencies or sensitive customer information.
+Version 0.2.0 supports one main phone and one changeable employee phone. It does not record/transcribe calls, handle MMS/RCS, add AI replies, or sync to the cloud. Customers can be exported as CSV from the Customers tab; conversation/consent-event exports are not yet included. Send tests as **SMS**, not RCS/chat. A physical two-phone/carrier test is required before relying on it operationally; see [acceptance steps](docs/ACCEPTANCE.md). Do not use it for emergencies or sensitive customer information.

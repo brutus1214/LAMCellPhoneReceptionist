@@ -1,20 +1,17 @@
-# Physical-phone acceptance test
+# v0.2.0 physical-phone checks
 
-Use your main phone, paired employee phone, and a separate customer phone. Verify SIM defaults and set SMS rather than RCS/chat. These tests send real texts and can incur carrier charges.
+Use one main phone, one employee phone, and a separate customer phone. These checks send real SMS and can incur carrier charges.
 
-1. Keep receptionist paused: incoming SMS does not trigger replies. Enable both phones, pair, mark employee available.
-2. Customer sends a question. Confirm main stores the full message and sends one greeting. Confirm employee receives the same reference and customer number.
-3. Employee replies from the request screen. Confirm customer sees the main phone's number as the sender. Verify Outbox status on both phones.
-4. Use two customers simultaneously and answer in reverse order. Confirm each gets the correct reply.
-5. Mark employee unavailable, send another customer question, then mark available. Confirm saved request forwards once.
-6. Send two identical customer messages intentionally at different times. They should remain separate requests. A duplicate Android broadcast of the same timestamp/body should not create another request.
-7. Send Spanish/Korean and a long multipart SMS. Confirm readable content and correct routing.
-8. Submit a social link from employee. Confirm it stays pending on main; no customer receives it before approval.
-9. Use one JOIN customer and one ordinary customer. Approve a promotion and confirm only JOIN receives it. Verify repeated taps on the same approved draft do not queue a second campaign.
-10. Queue a promotion, then send STOP before it submits. Verify cancellation. STOP cannot recall an already submitted SMS. Confirm HELP and opt-in/out confirmations.
-11. Turn airplane mode on, queue a reply, then inspect failure/unknown state. Do not assume automatic retry. Check partial-message behavior and carrier receipt status.
-12. Reboot, open the app, and verify queue/history persist. Test background reception on each specific handset with screen off and battery optimization settings.
-13. Run the USB installer on each phone. Repeat the install with the same signed APK and confirm customer records are preserved.
-14. Change pairing code on one phone only: employee commands should have no effect. Restore matching codes and renew availability.
+1. Update both existing installations using the USB command. Do not uninstall. Confirm v0.2.0 appears at the top and saved questions/settings remain.
+2. On a fresh setup: main phone enters two numbers and taps Start receptionist. Employee pastes the main phone's connection code and taps Connect and start. Verify SMS permission prompts and automatic employee availability.
+3. On existing paired phones, tap Start on each. Use Check my phone → Test connection. Confirm the phones answer and display On / Phones connected. Wrong codes should give a useful connection error.
+4. From the third/customer phone, send an SMS (not RCS/chat) to the main number. Confirm the Incoming SMS timestamp changes, one greeting is sent, the request appears automatically on the employee phone, and main shows Employee received.
+5. On employee, open a request, type a reply and tap Send reply. Confirm the customer sees the main number as sender. Use two customers and reply in reverse order to verify routing.
+6. Stop working on employee. After the main phone receives the availability notice, send a new question. It should stay saved on main. Start employee again; it should forward once.
+7. Send long/multipart and Spanish/Korean SMS. Duplicate Android delivery of the same timestamp/body should not duplicate a question. Deliberately sending the same text again at a different time should create a separate question.
+8. Confirm JOIN, STOP and HELP work. A promotion requires main-phone approval and sends only to opted-in customers. STOP cancels queued promotions, but cannot recall SMS already submitted to the carrier.
+9. Test airplane mode/no signal and an unset default SMS SIM. The app must record a useful error, not silently discard it. Failed or unknown sends are not automatically resent; a later new customer question may queue a new greeting after a definite failed greeting. SUBMITTING remains unknown.
+10. Test Check my phone → Copy status for help. It must contain neither a pairing secret nor customer message text.
+11. Force-stop/reopen and reboot/open each phone. Verify background SMS, persisted queue, consent and requests on the specific handset/carrier.
 
-Record handset model, Android version, carrier, SIM slot and observed delays. This project cannot verify physical SMS, USB drivers or carrier behavior in the build workspace.
+Local automated checks cannot prove carrier delivery, USB driver compatibility, or handset background behavior. Record phone model, Android version, SIM and observed results.

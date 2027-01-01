@@ -37,7 +37,7 @@ object Protocol {
         return Mac.getInstance("HmacSHA256").run { init(SecretKeySpec(bytes, "HmacSHA256")); doFinal(value.toByteArray(Charsets.UTF_8)) }
     }
     fun encode(key: String, p: Packet): String {
-        require(p.type in setOf("REQUEST", "REPLY", "STATE", "PROMO"))
+        require(p.type in setOf("REQUEST", "REPLY", "STATE", "PROMO", "PING", "PONG", "ACK"))
         val unsigned = listOf("LAM1", p.id, p.at.toString(), p.type).plus(p.fields.map { encoder.encodeToString(it.toByteArray(Charsets.UTF_8)) }).joinToString("|")
         return unsigned + "|" + encoder.encodeToString(tag(key, unsigned))
     }
@@ -51,7 +51,25 @@ object Protocol {
         require(at <= now + 5 * 60_000 && at >= now - 24 * 60 * 60_000)
         val type = parts[3]
         val fields = parts.subList(4, parts.lastIndex).map { String(decoder.decode(it), Charsets.UTF_8) }
-        require(fields.size == when(type) { "REQUEST" -> 3; "REPLY", "PROMO" -> 2; "STATE" -> 1; else -> -1 })
+        require(fields.size == when(type) { "REQUEST" -> 3; "REPLY", "PROMO" -> 2; "STATE", "PING", "PONG", "ACK" -> 1; else -> -1 })
         Packet(parts[1], at, type, fields)
+    }.getOrNull()
+}
+
+
+data class ConnectionDetails(val main: String, val employee: String, val key: String)
+object Pairing {
+    const val PREFIX="LAMSETUP1:"
+    fun encode(main: String, employee: String, key: String): String {
+        require(Rules.phone(main)!=null && Rules.phone(employee)!=null && main!=employee && Protocol.validKey(key))
+        return PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString("$main|$employee|$key".toByteArray(Charsets.UTF_8))
+    }
+    fun decode(text: String): ConnectionDetails? = runCatching {
+        val code=text.trim();require(code.startsWith(PREFIX) && code.length<400)
+        val fields=String(Base64.getUrlDecoder().decode(code.removePrefix(PREFIX)),Charsets.UTF_8).split('|')
+        require(fields.size==3)
+        val main=Rules.phone(fields[0]);val employee=Rules.phone(fields[1]);val key=fields[2].lowercase()
+        require(main!=null && employee!=null && main!=employee && Protocol.validKey(key))
+        ConnectionDetails(main,employee,key)
     }.getOrNull()
 }
